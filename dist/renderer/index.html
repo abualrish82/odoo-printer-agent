@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <title>Odoo Print Agent</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 20px;
+      color: #00d9ff;
+    }
+
+    .card {
+      background: #16213e;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    .card h2 {
+      font-size: 16px;
+      color: #00d9ff;
+      margin-bottom: 15px;
+      border-bottom: 1px solid #0f3460;
+      padding-bottom: 10px;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      background: #0f3460;
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+
+    .status-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+
+    .status-dot.online {
+      background: #00ff88;
+      box-shadow: 0 0 10px #00ff88;
+    }
+
+    .status-dot.offline {
+      background: #ff4757;
+    }
+
+    .status-dot.pending {
+      background: #ffa502;
+    }
+
+    .form-group {
+      margin-bottom: 15px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 14px;
+      color: #aaa;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #0f3460;
+      border-radius: 8px;
+      background: #0a0a1a;
+      color: #fff;
+      font-size: 14px;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #00d9ff;
+    }
+
+    button {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #00d9ff, #00a8cc);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(0, 217, 255, 0.4);
+    }
+
+    .btn-secondary {
+      background: #0f3460;
+      color: #fff;
+    }
+
+    .btn-secondary:hover {
+      background: #1a4a7a;
+    }
+
+    .printer-list {
+      list-style: none;
+    }
+
+    .printer-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px;
+      background: #0f3460;
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+
+    .printer-name {
+      font-weight: 500;
+    }
+
+    .printer-driver {
+      font-size: 12px;
+      color: #888;
+    }
+
+    .message {
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+
+    .message.success {
+      background: rgba(0, 255, 136, 0.1);
+      border: 1px solid #00ff88;
+      color: #00ff88;
+    }
+
+    .message.error {
+      background: rgba(255, 71, 87, 0.1);
+      border: 1px solid #ff4757;
+      color: #ff4757;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>🖨️ Odoo Print Agent</h1>
+
+    <div class="card">
+      <h2>Connection Status</h2>
+      <div class="status">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">Checking...</span>
+      </div>
+    </div>
+
+    <div class="card" id="pairingCard">
+      <h2>Agent Pairing</h2>
+      <div class="form-group">
+        <label>Odoo URL</label>
+        <input type="text" id="odooUrl" placeholder="https://your-odoo.com">
+      </div>
+      <div class="form-group">
+        <label>Pairing Code</label>
+        <input type="text" id="pairingCode" placeholder="Enter 6-digit code" maxlength="6">
+      </div>
+      <button class="btn-primary" onclick="pairAgent()">Pair Agent</button>
+      <div id="pairingMessage"></div>
+    </div>
+
+    <div class="card" id="settingsCard">
+      <h2>Global Print Settings</h2>
+      <div class="form-group">
+        <label>Receipt Font Size Multiplier</label>
+        <select id="fontScale" onchange="saveSettings()" style="width: 100%; padding: 12px; border: 1px solid #0f3460; border-radius: 8px; background: #0a0a1a; color: #fff; font-size: 14px; margin-bottom: 10px;">
+          <option value="1">1x (Normal)</option>
+          <option value="2">2x (Double)</option>
+          <option value="3">3x (Large)</option>
+        </select>
+        <p style="font-size: 12px; color: #888;">Globally scales up the text printed on ESC/POS thermal printers.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Printers</h2>
+      <button class="btn-secondary" onclick="refreshPrinters()" style="margin-bottom: 15px;">Refresh Printers</button>
+      <ul class="printer-list" id="printerList">
+        <li class="printer-item"><span>Loading...</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    const { ipcRenderer } = require('electron');
+
+    async function updateStatus() {
+      const status = await ipcRenderer.invoke('get-status');
+      const dot = document.getElementById('statusDot');
+      const text = document.getElementById('statusText');
+
+      if (status.isConnected) {
+        dot.className = 'status-dot online';
+        text.textContent = `Connected (${status.printerCount} printers)`;
+      } else if (status.isPaired) {
+        dot.className = 'status-dot pending';
+        text.textContent = 'Paired but disconnected';
+      } else {
+        dot.className = 'status-dot offline';
+        text.textContent = 'Not paired';
+      }
+    }
+
+    async function loadConfig() {
+      const config = await ipcRenderer.invoke('get-config');
+      if (config.odooUrl) {
+        document.getElementById('odooUrl').value = config.odooUrl;
+      }
+      if (config.fontScale) {
+        const fontScaleSelect = document.getElementById('fontScale');
+        if (fontScaleSelect) {
+          fontScaleSelect.value = config.fontScale.toString();
+        }
+      }
+    }
+
+    async function saveSettings() {
+      const scale = parseInt(document.getElementById('fontScale').value, 10) || 1;
+      await ipcRenderer.invoke('save-config', { fontScale: scale });
+    }
+
+    async function refreshPrinters() {
+      const printers = await ipcRenderer.invoke('refresh-printers');
+      const list = document.getElementById('printerList');
+
+      if (printers.length === 0) {
+        list.innerHTML = '<li class="printer-item"><span>No printers found</span></li>';
+        return;
+      }
+
+      list.innerHTML = printers.map(p => `
+                <li class="printer-item">
+                    <div>
+                        <div class="printer-name">${p.name}</div>
+                        <div class="printer-driver">${p.driver}</div>
+                    </div>
+                    <button class="btn-secondary" onclick="testPrint('${p.name}')">Test</button>
+                </li>
+            `).join('');
+    }
+
+    async function testPrint(printerName) {
+      const result = await ipcRenderer.invoke('test-print', printerName);
+      alert(result.success ? 'Test print sent!' : `Error: ${result.error}`);
+    }
+
+    async function pairAgent() {
+      const odooUrl = document.getElementById('odooUrl').value;
+      const pairingCode = document.getElementById('pairingCode').value;
+      const msgDiv = document.getElementById('pairingMessage');
+
+      if (!odooUrl || !pairingCode) {
+        msgDiv.innerHTML = '<div class="message error">Please enter URL and pairing code</div>';
+        return;
+      }
+
+      const result = await ipcRenderer.invoke('pair-agent', { odooUrl, pairingCode });
+
+      if (result.success) {
+        msgDiv.innerHTML = '<div class="message success">Paired successfully!</div>';
+        updateStatus();
+      } else {
+        msgDiv.innerHTML = `<div class="message error">${result.message}</div>`;
+      }
+    }
+
+    // Initialize
+    loadConfig();
+    refreshPrinters();
+    updateStatus();
+    setInterval(updateStatus, 10000);
+  </script>
+</body>
+
+</html>
